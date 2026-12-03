@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DEAN PAIR 2</title>
+<style>
+body{margin:0;background:#000;color:#fff;font-family:system-ui;text-align:center;padding:20px}
+h1{font-size:38px;font-weight:900;margin:40px 0 0}
+.sub{color:#d1d5db;margin:16px 0 26px;font-size:18px}
+.input{width:100%;max-width:360px;padding:18px 20px;border-radius:18px;border:none;font-size:20px;outline:none}
+.btn{margin-top:20px;background:#22c55e;color:#000;border:none;padding:18px 36px;border-radius:18px;font-weight:800;font-size:20px;min-width:240px;cursor:pointer}
+.btn:disabled{opacity:.6}
+.label{margin-top:26px;color:#9ca3af;font-size:13px;letter-spacing:1px}
+.box{background:#0a0a0a;border:1px solid #222;border-radius:16px;margin:12px auto 0;max-width:360px;padding:22px 10px;cursor:pointer}
+.box:active{transform:scale(0.98)}
+.code{color:#22c55e;font-size:36px;font-weight:900;letter-spacing:3px}
+.hint{color:#facc15;font-size:13px;margin-top:14px}
+.copy-hint{color:#ff0000;font-size:13px;margin-top:8px;font-weight:800}
+.session-text{color:#fff;font-size:11px;word-break:break-all;text-align:left;background:#111;padding:12px;border-radius:10px;max-height:120px;overflow:auto}
+</style>
+</head>
+<body>
+<h1>DEAN PAIR 2 🔥</h1>
+<div class="sub">Enter number with country code</div>
+<input id="phone" class="input" placeholder="2677xxxxxxx" inputmode="numeric">
+<div><button id="btn" class="btn" onclick="start()">GET PAIR CODE</button></div>
+<div id="out"></div>
+
+<script>
+function copyCode(text, id){
+ if(!text || text==='null' || text.includes('Linked')) return;
+ navigator.clipboard.writeText(text).then(()=>{
+   let el=document.getElementById(id);
+   if(!el) return;
+   el.innerText='✅ Copied!';
+   el.style.color='#22c55e';
+   setTimeout(()=>{
+     el.innerText='Tap to copy';
+     el.style.color='#ff0000';
+   },1500);
+ });
+}
+
+async function start(){
+ let p=document.getElementById('phone').value.replace(/[^0-9]/g,'');
+ let out=document.getElementById('out');
+ let btn=document.getElementById('btn');
+ if(p.length<8){ alert('Enter number with country code'); return; }
+ 
+ btn.innerText='WAIT...';btn.disabled=true;out.innerHTML='';
+ 
+ let r=await fetch('/api/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:p})});
+ let d=await r.json();
+ if(d.error){ out.innerHTML='<p style="color:#ef4444">'+d.error+'</p>'; btn.innerText='GET PAIR CODE'; btn.disabled=false; return; }
+ let id=d.id;
+ let savedCode = null;
+
+ let t=setInterval(async()=>{
+  try{
+   let s=await fetch('/api/pair/'+id);let j=await s.json();
+   
+   if(j.code){ savedCode = j.code; }
+
+   if(j.code && j.status!=='ready'){
+     out.innerHTML=`<div class="label">YOUR CODE</div>
+     <div class="box" onclick="copyCode('${j.code}','copy1')">
+       <div class="code">${j.code}</div>
+       <div id="copy1" class="copy-hint">Tap to copy</div>
+     </div>
+     <div class="hint">WhatsApp > Linked Devices > Link with phone number</div>`;
+   }
+
+   if(j.status==='ready' && j.sessionId){
+     out.innerHTML=`<div class="label">YOUR CODE</div>
+     <div class="box" style="cursor:default">
+       <div class="code" style="color:#22c55e">Linked ✅</div>
+       <div class="copy-hint" style="color:#22c55e">Paired successfully!</div>
+     </div>
+     <div class="hint">Code expired - no longer needed</div>
+     
+     <div style="margin-top:28px">
+       <div class="label">YOUR SESSION ID</div>
+       <div class="box" onclick="copyCode('${j.sessionId}','copy2')">
+         <div class="session-text">${j.sessionId}</div>
+         <div id="copy2" class="copy-hint">Tap to copy</div>
+       </div>
+       <div class="hint" style="color:#22c55e">✅ Also sent to your WhatsApp DM!</div>
+     </div>`;
+     clearInterval(t);btn.innerText='GET PAIR CODE';btn.disabled=false;
+   }
+   
+   if(j.status==='error'){ out.innerHTML='<p style="color:#ef4444">'+(j.error||'Failed')+'</p>'; clearInterval(t);btn.innerText='GET PAIR CODE';btn.disabled=false; }
+
+  }catch(e){}
+ },3000);
+}
+</script>
+</body>
+</html>

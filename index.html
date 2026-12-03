@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DEAN-ULTRA PairSite</title>
+<style>
+*{box-sizing:border-box;font-family:system-ui}
+body{margin:0;background:#0f172a;color:#e2e8f0;display:flex;justify-content:center;padding:16px}
+.card{background:#1e293b;border-radius:22px;padding:22px;width:100%;max-width:480px;margin-top:12px;border:1px solid #233044}
+h1{margin:0 0 6px 0;font-size:32px;line-height:1.1}
+.sub{opacity:.7;font-size:16px;margin-bottom:18px}
+label{font-weight:700;margin-bottom:8px;display:block}
+input{width:100%;padding:16px;border-radius:14px;border:1px solid #334155;background:#0f172a;color:white;font-size:18px}
+.note{color:#fde68a;font-size:13px;margin-top:8px;line-height:1.4}
+.btn{width:100%;padding:16px;border-radius:14px;border:0;background:white;color:#0f172a;font-weight:800;font-size:16px;margin-top:14px;cursor:pointer}
+.codeBox{background:#0f172a;border:1px solid #334155;border-radius:16px;padding:18px 10px;text-align:center;margin-top:16px;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.codeBox:active{border-color:#22c55e}
+.paircode{font-size:38px;letter-spacing:8px;font-weight:900;color:white;user-select:none;-webkit-user-select:none;pointer-events:none}
+.tap{color:#38bdf8;font-size:13px;margin-top:6px;opacity:.9;user-select:none;pointer-events:none}
+.sessionBox{width:100%;min-height:120px;max-height:240px;background:#0f172a;border:1px dashed #38bdf8;border-radius:12px;padding:10px;color:#7dd3fc;font-size:11px;word-break:break-all;overflow:auto;cursor:pointer;margin-top:12px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#22c55e;color:#000;padding:12px 20px;border-radius:24px;font-weight:800;display:none;z-index:99}
+.toast.show{display:block}
+.statusBox{margin-top:12px;background:#0f172a;border:1px solid #334155;border-radius:14px;padding:12px;text-align:center;font-size:14px}
+</style>
+</head>
+<body>
+<div class="card" id="s1">
+<h1>DEAN-ULTRA<br>PairSite</h1>
+<div class="sub">Generate a Session ID for Dean Ultra option 1.</div>
+<label>WhatsApp phone number</label>
+<input id="phone" placeholder="267xxxx" value="">
+<div class="note">Use the full international number with country code, digits only. Do not include +, spaces or dashes.</div>
+<button class="btn" onclick="startPair()">Generate pairing code</button>
+<div id="st" class="statusBox" style="display:none"></div>
+</div>
+
+<div class="card" id="s2" style="display:none">
+<div style="text-align:center;opacity:.8">Session created successfully.</div>
+<div class="codeBox" id="codeBox" onclick="copyPairCode(event)">
+<div class="paircode" id="pairCode">---- ----</div>
+<div class="tap">tap to copy</div>
+</div>
+<div id="connectedArea" style="display:none">
+<div style="color:#22c55e;font-weight:700;margin-top:16px">✅ WhatsApp connected! Session ID:</div>
+<div class="sessionBox" id="sessionBox" onclick="copySession()"></div>
+<div style="text-align:center;color:#22c55e;font-size:12px;margin-top:6px">👆 Tap the code to copy</div>
+<button class="btn" style="background:white" onclick="copySession()">Copy Session ID</button>
+</div>
+<div style="margin-top:16px;font-size:13px;line-height:1.7;opacity:.9">
+📋 HOW TO USE YOUR CODE<br>
+1. Open WhatsApp<br>
+2. Tap Linked Devices → Link a Device<br>
+3. Tap "Link with phone number"<br>
+4. Enter the 8-digit code<br>
+5. Your session ID will arrive on WhatsApp
+</div>
+</div>
+
+<div class="toast" id="toast">✅ Copied!</div>
+<script>
+let jobId=null,poll=null;
+async function startPair(){
+  const phone=document.getElementById('phone').value.replace(/[^0-9]/g,'');
+  if(phone.length<8){alert('Enter number with country code');return;}
+  const box=document.getElementById('st'); box.style.display='block'; box.innerText='Preparing WhatsApp pairing...';
+  try{
+    const r=await fetch('/api/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone})});
+    const j=await r.json(); if(j.error){box.innerText=j.error;return;}
+    jobId=j.id; document.getElementById('s1').style.display='none'; document.getElementById('s2').style.display='block';
+    poll=setInterval(pollStatus,2500); pollStatus();
+  }catch(e){ box.innerHTML='Preparing WhatsApp pairing...<br><span style="color:#f87171">Failed to fetch</span>'; }
+}
+async function pollStatus(){
+  if(!jobId)return;
+  const r=await fetch('/api/pair/'+jobId); const j=await r.json();
+  if(j.code){ document.getElementById('pairCode').innerText=j.code.match(/.{1,4}/g)?.join(' ')||j.code; }
+  if(j.status==='ready'&&j.sessionId){ clearInterval(poll); document.getElementById('connectedArea').style.display='block'; document.getElementById('sessionBox').innerText=j.sessionId; }
+}
+function copyPairCode(e){
+  if(e){ e.preventDefault(); e.stopPropagation(); }
+  const txt=document.getElementById('pairCode').innerText.replace(/\s/g,'');
+  if(!txt||txt.includes('-'))return;
+  const ta=document.createElement('textarea'); ta.value=txt; ta.style.position='fixed'; ta.style.left='-9999px';
+  document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+  showToast('✅ Pairing code copied!'); const b=document.getElementById('codeBox'); b.style.borderColor='#22c55e'; setTimeout(()=>b.style.borderColor='',1200);
+}
+function copySession(){
+  const box=document.getElementById('sessionBox'); const txt=box.innerText||box.textContent; if(!txt)return;
+  const ta=document.createElement('textarea'); ta.value=txt; ta.setAttribute('readonly',''); ta.style.position='fixed'; ta.style.left='-9999px'; ta.style.top='0';
+  document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0,999999);
+  let ok=false; try{ ok=document.execCommand('copy'); }catch(e){}
+  document.body.removeChild(ta);
+  if(ok){ showToast('✅ Session copied!'); box.style.borderColor='#22c55e'; box.style.background='#052e1a'; setTimeout(()=>{box.style.borderColor='';box.style.background='';},1500); }
+  else { window.getSelection().selectAllChildren(box); showToast('Now press Copy - selected'); }
+}
+function showToast(msg){ const t=document.getElementById('toast'); t.innerText=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2200); }
+</script>
+</body>
+</html>
